@@ -48,8 +48,8 @@ template <
 >
 struct axis_ptr {
     sig_io(*tdata , DATA_WIDTH-1  , 0) = NULL;
-    sig_io(*tkeep , DATA_WIDTH/8-1, 0) = NULL;
-    sig_io(*tstrb , DATA_WIDTH/8-1, 0) = NULL;
+    sig_io(*tkeep , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
+    sig_io(*tstrb , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
     sig_io(*tid   , ID_WIDTH-1    , 0) = NULL;
     sig_io(*tdest , DEST_WIDTH-1  , 0) = NULL;
     sig_io(*tuser , USER_WIDTH-1  , 0) = NULL;
@@ -71,8 +71,8 @@ template <
 >
 struct axis_master_ptr {
     sig_out(*tdata , DATA_WIDTH-1  , 0) = NULL;
-    sig_out(*tkeep , DATA_WIDTH/8-1, 0) = NULL;
-    sig_out(*tstrb , DATA_WIDTH/8-1, 0) = NULL;
+    sig_out(*tkeep , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
+    sig_out(*tstrb , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
     sig_out(*tid   , ID_WIDTH-1    , 0) = NULL;
     sig_out(*tdest , DEST_WIDTH-1  , 0) = NULL;
     sig_out(*tuser , USER_WIDTH-1  , 0) = NULL;
@@ -107,8 +107,8 @@ template <
 >
 struct axis_slave_ptr {
     sig_in (*tdata , DATA_WIDTH-1  , 0) = NULL;
-    sig_in (*tkeep , DATA_WIDTH/8-1, 0) = NULL;
-    sig_in (*tstrb , DATA_WIDTH/8-1, 0) = NULL;
+    sig_in (*tkeep , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
+    sig_in (*tstrb , (DATA_WIDTH + 7) / 8 - 1, 0) = NULL;
     sig_in (*tid   , ID_WIDTH-1    , 0) = NULL;
     sig_in (*tdest , DEST_WIDTH-1  , 0) = NULL;
     sig_in (*tuser , USER_WIDTH-1  , 0) = NULL;

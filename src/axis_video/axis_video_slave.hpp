@@ -163,7 +163,7 @@ public:
             return;
 
         const uint32_t total_pixels = frame_info.width * frame_info.height;
-        constexpr uint32_t bytes_per_beat = DATA_WIDTH / 8u;
+        constexpr uint32_t bytes_per_beat = (DATA_WIDTH + 7u) / 8u;
         const uint32_t line_b =
             ((frame_info.width + PPC - 1u) / PPC) * bytes_per_beat;
         std::vector<uint8_t> data;
@@ -288,9 +288,13 @@ private:
         const uint32_t byi = bit >> 3;
         const uint32_t sh = bit & 7u;
         const uint32_t nbytes = (sh + BPC + 7u) >> 3;
+        constexpr uint32_t beat_bytes = (DATA_WIDTH + 7u) / 8u; // bytes physically present in a beat
         uint32_t word = 0;
-        for (uint32_t b = 0; b < nbytes; ++b)
-            word |= static_cast<uint32_t>(beat[byi + b]) << (8u * b);
+        for (uint32_t b = 0; b < nbytes; ++b) {
+            const uint32_t idx = byi + b;
+            if (idx >= beat_bytes) break; // clamp: never read past the beat buffer
+            word |= static_cast<uint32_t>(beat[idx]) << (8u * b);
+        }
         return static_cast<uint16_t>((word >> sh) & mask);
     }
 

@@ -183,7 +183,7 @@ private:
     }
 
     static void pack_beat(uint8_t* beat, const uint16_t* comp, uint32_t ncomp) {
-        std::memset(beat, 0, DATA_WIDTH / 8u);
+        std::memset(beat, 0, (DATA_WIDTH + 7u) / 8u);
         constexpr uint32_t mask = (BPC >= 32u) ? 0xFFFFFFFFu : ((1u << BPC) - 1u);
         for (uint32_t k = 0; k < ncomp; ++k) {
             const uint32_t val = static_cast<uint32_t>(comp[k]) & mask;
@@ -198,7 +198,7 @@ private:
     }
 
     void pack_line(uint32_t frame_index, uint32_t y, std::vector<uint8_t>& line_data) {
-        constexpr uint32_t bytes_per_beat = DATA_WIDTH / 8u;
+        constexpr uint32_t bytes_per_beat = (DATA_WIDTH + 7u) / 8u;
         constexpr uint32_t comp_per_beat = 3u * PPC;
 
         frames.read_line(frame_index, 0, y, ly);

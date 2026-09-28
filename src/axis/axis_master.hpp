@@ -53,7 +53,7 @@ public:
 
     /// @brief Constructor
     axis_master(axis_master_ptr<DATA_WIDTH, ID_WIDTH, DEST_WIDTH, USER_WIDTH> port):port(port) {
-        byte_width = DATA_WIDTH/8;
+        byte_width = (DATA_WIDTH + 7) / 8;
         tx_buf_idx = 0;
         tready_i = false;
         tx_id = 0;

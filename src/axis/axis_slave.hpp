@@ -78,16 +78,17 @@ public:
         tlast_i = *(port.tlast);
         tuser_i = *(port.tuser);
 
-        std::memcpy(tdata_i.data(), (const char*)port.tdata, DATA_WIDTH/8);
+        std::memcpy(tdata_i.data(), (const char*)port.tdata, (DATA_WIDTH + 7) / 8);
     }
 
     void update_output() {
         if (tvalid_i && tready_i) {
-            const uint64_t full = (DATA_WIDTH/8 >= 64) ? ~0ull : ((1ull << (DATA_WIDTH/8)) - 1ull);
+            constexpr uint32_t bytes_per_beat = (DATA_WIDTH + 7) / 8;
+            const uint64_t full = (bytes_per_beat >= 64) ? ~0ull : ((1ull << bytes_per_beat) - 1ull);
             if ((tkeep_i & full) == full) {
                 recv_buf.insert(recv_buf.end(), tdata_i.begin(), tdata_i.end());
             } else {
-                for (uint32_t i=0;i<DATA_WIDTH/8;i++) {
+                for (uint32_t i=0;i<bytes_per_beat;i++) {
                     if ((tkeep_i & ((uint64_t)1 << i)) != 0) {
                         recv_buf.push_back(tdata_i[i]);
                     }
@@ -113,7 +114,7 @@ private:
     uint64_t tkeep_i;
     bool tlast_i;
     uint32_t tuser_i;
-    std::array<uint8_t, DATA_WIDTH/8> tdata_i{};
+    std::array<uint8_t, (DATA_WIDTH + 7) / 8> tdata_i{};
 };
 
 #endif
