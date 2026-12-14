@@ -192,7 +192,7 @@ if (img_mst.eof()) {
 axis_image_slave<8, 4> img_slv(m_slv_port);
 
 // Prepare to receive image (info contains width/height from master)
-img_slv.recv_frame(&info, "output.bmp");
+img_slv.recv_frame("output.bmp", &info);
 
 // In simulation loop
 img_slv.update_input();
@@ -416,7 +416,7 @@ if (img_mst.eof()) {
 axis_image_slave<8, 4> img_slv(m_slv_port);
 
 // 准备接收图像（info包含来自master的宽度/高度信息）
-img_slv.recv_frame(&info, "output.bmp");
+img_slv.recv_frame("output.bmp", &info);
 
 // 在仿真循环中
 img_slv.update_input();

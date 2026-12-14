@@ -115,7 +115,8 @@ public:
         if (!sending) return;
 
         // Feed image lines on demand instead of pre-queueing the whole frame.
-        // Keep one line queued ahead so consecutive line packets have no gap.
+        // Keep one line queued ahead so the next line can start right after
+        // the current one completes.
         while (next_line < image_info->height && axis_mst.tx_queue.empty()) {
             std::vector<uint8_t> line_data;
             pack_line(next_line, line_data);

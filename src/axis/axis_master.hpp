@@ -34,32 +34,27 @@ template <
 class axis_master {
 public:
     Log log;
-    std::vector<uint8_t> tx_buf;            ///< Current transaction buffer
-    size_t tx_buf_idx;                      ///< Current index in tx_buf
+    std::vector<uint8_t> tx_buf;            ///< Current transaction buffer (empty while idle)
     std::queue<std::vector<uint8_t>> tx_queue;///< Queue of pending transactions
-    std::queue<uint32_t> tx_id_queue;         ///< Queue of pending transaction IDs
-    std::queue<uint32_t> tx_dest_queue;       ///< Queue of pending transaction DESTs
-    std::queue<uint32_t> tx_user_queue;       ///< Queue of pending transaction USERs
-    std::queue<bool> tx_sof_queue;            ///< Queue of pending SOF flags
     axis_master_ptr<DATA_WIDTH, ID_WIDTH, DEST_WIDTH, USER_WIDTH> port;       ///< Interface signal pointers
-    int byte_width;                         ///< Data width in bytes
-    uint32_t tx_id;                         ///< Current transaction ID
-    uint32_t tx_dest;                       ///< Current transaction DEST
-    uint32_t tx_user;                       ///< Current transaction USER
-    bool tx_sof;                            ///< Current transaction SOF flag
-
-    // Registered Input Signals
-    bool tready_i;
 
     /// @brief Constructor
     axis_master(axis_master_ptr<DATA_WIDTH, ID_WIDTH, DEST_WIDTH, USER_WIDTH> port):port(port) {
-        byte_width = (DATA_WIDTH + 7) / 8;
-        tx_buf_idx = 0;
-        tready_i = false;
+        clear();
+        tx_active = false;
+        tx_beat_count = 0;
+        tx_len = 0;
         tx_id = 0;
         tx_dest = 0;
         tx_user = 0;
         tx_sof = false;
+
+        tready_i = false;
+    }
+
+    /// @brief Reset all signals
+    void clear() {
+        txdata_clr();
     }
 
     /// @brief Destructor
@@ -71,6 +66,7 @@ public:
     /// @param user Transaction User Data
     /// @param sof Assert TUSER[0] at Start of Frame
     void send(std::vector<uint8_t> data, uint32_t id = 0, uint32_t dest = 0, uint32_t user = 0, bool sof = false) {
+        if (data.empty()) return;
         tx_queue.push(std::move(data));
         tx_id_queue.push(id);
         tx_dest_queue.push(dest);
@@ -89,66 +85,85 @@ public:
     }
 
     void update_output() {
-        if (tready_i) {
-            *(port.tvalid) = false;
-            // start new transaction
-            if (tx_buf.empty() && !tx_queue.empty()) {
-                tx_buf = std::move(tx_queue.front());
-                tx_queue.pop();
+        // Transmit Channel
+        if (!tx_active && !tx_queue.empty()) {
+            tx_active = true;
+            tx_beat_count = 0;
 
-                if (!tx_id_queue.empty()) {
-                    tx_id = tx_id_queue.front();
-                    tx_id_queue.pop();
-                }
+            // Start the next packet. TVALID is driven here and never waits
+            // for TREADY.
+            tx_buf = std::move(tx_queue.front());
+            tx_queue.pop();
+            tx_id   = tx_id_queue.front();   tx_id_queue.pop();
+            tx_dest = tx_dest_queue.front(); tx_dest_queue.pop();
+            tx_user = tx_user_queue.front(); tx_user_queue.pop();
+            tx_sof  = tx_sof_queue.front();  tx_sof_queue.pop();
 
-                if (!tx_dest_queue.empty()) {
-                    tx_dest = tx_dest_queue.front();
-                    tx_dest_queue.pop();
-                }
+            const size_t bytes_per_beat = (DATA_WIDTH + 7) / 8;
+            tx_len = (tx_buf.size() + bytes_per_beat - 1) / bytes_per_beat - 1;
 
-                if (!tx_user_queue.empty()) {
-                    tx_user = tx_user_queue.front();
-                    tx_user_queue.pop();
-                }
-
-                if (!tx_sof_queue.empty()) {
-                    tx_sof = tx_sof_queue.front();
-                    tx_sof_queue.pop();
-                } else {
-                    tx_sof = false;
-                }
-
-                tx_buf_idx = 0;
-            }
-            if (!tx_buf.empty()) {
-                *(port.tid) = tx_id;
-                *(port.tdest) = tx_dest;
-                // handle SOF on TUSER[0]
-                if (tx_buf_idx == 0 && tx_sof) {
-                     *(port.tuser) = tx_user | 0x1;
-                } else {
-                     *(port.tuser) = tx_user;
-                }
-
-                const size_t remain = tx_buf.size() - tx_buf_idx;
-                const size_t n = std::min<size_t>(remain, static_cast<size_t>(byte_width));
-                std::memcpy((char*)port.tdata, tx_buf.data() + tx_buf_idx, n);
-                *(port.tkeep) = (n >= 64) ? ~0ull : ((1ull << n) - 1ull);
-                tx_buf_idx += n;
-
-                bool last = (tx_buf_idx >= tx_buf.size());
-                *(port.tlast) = last;
-                *(port.tvalid) = true;
-
-                if (last) {
+            txdata_set(tx_buf, 0, (tx_len == 0));
+        } else if (tx_active) {
+            // T Handshake
+            if (tready_i && *(port.tvalid)) {
+                tx_beat_count++;
+                if (tx_beat_count > tx_len) {
+                    txdata_clr();
+                    tx_active = false; // Packet done
                     log.info("[AXIS-MST] SEND success !");
                     log.info("SIZE:", std::dec, tx_buf.size());
                     log.hexdump(tx_buf, 0);
-                    tx_buf.clear();
-                    tx_buf_idx = 0;
+                    tx_buf.clear(); // Transaction done
+                } else {
+                    // Next beat
+                    txdata_set(tx_buf, tx_beat_count, (tx_beat_count == tx_len));
                 }
             }
         }
+    }
+
+private:
+    std::queue<uint32_t> tx_id_queue;         ///< Queue of pending transaction IDs
+    std::queue<uint32_t> tx_dest_queue;       ///< Queue of pending transaction DESTs
+    std::queue<uint32_t> tx_user_queue;       ///< Queue of pending transaction USERs
+    std::queue<bool> tx_sof_queue;            ///< Queue of pending SOF flags
+
+    uint32_t tx_id;                         ///< Current transaction ID
+    uint32_t tx_dest;                       ///< Current transaction DEST
+    uint32_t tx_user;                       ///< Current transaction USER
+    bool tx_sof;                            ///< Current transaction SOF flag
+
+    // Registered Input Signals
+    bool tready_i;
+
+    // Transaction state (like wr_active / w_beat_count in axi_master)
+    bool tx_active;                         ///< A packet is in flight
+    uint32_t tx_beat_count;                 ///< Index of the beat currently driven
+    uint32_t tx_len;                        ///< Packet length (0-based, so 0 means 1 beat)
+
+    // Internal helpers
+    /// @brief Drive one beat of a transaction
+    void txdata_set(const std::vector<uint8_t>& data, uint32_t beat, bool last) {
+        const size_t bytes_per_beat = (DATA_WIDTH + 7) / 8;
+        const size_t start_idx = beat * bytes_per_beat;
+        const size_t n = std::min(data.size() - start_idx, bytes_per_beat);
+
+        std::memcpy(port.tdata, data.data() + start_idx, n);
+
+        *(port.tkeep)  = ~0ull >> (64 - n); // n low bits set, 1 <= n <= bytes_per_beat
+        *(port.tid)    = tx_id;
+        *(port.tdest)  = tx_dest;
+        // handle SOF on TUSER[0]
+        *(port.tuser)  = (beat == 0 && tx_sof) ? (tx_user | 0x1) : tx_user;
+        *(port.tvalid) = true;
+        *(port.tlast)  = last;
+    }
+
+    /// @brief Deassert TVALID and clear the beat signals
+    void txdata_clr() {
+        *(port.tkeep)  = 0;
+        *(port.tvalid) = false;
+        *(port.tlast)  = false;
     }
 };
 

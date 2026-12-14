@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
             if (!started && clock_count > 20) {
                 started = true;
                 img_mst.send_frame(input_bmp, &info);
-                img_slv.recv_frame(&info, output_bmp);
+                img_slv.recv_frame(output_bmp, &info);
             }
             img_mst.update_input();
             img_slv.update_input();

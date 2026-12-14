@@ -152,7 +152,8 @@ public:
 
         // Feed the next line on demand instead of pre-queueing every frame.
         // Keep exactly one line queued ahead (tx_queue) while the current line
-        // drains (tx_buf), so there is no gap between line packets.
+        // drains (tx_buf), so the next line can start right after the current
+        // one completes.
         while (next_frame < xfer_frame_total && axis_mst.tx_queue.empty()) {
             std::vector<uint8_t> line_data;
             pack_line(next_frame, next_line, line_data);

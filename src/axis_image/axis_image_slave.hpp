@@ -61,11 +61,11 @@ public:
     }
 
     /// @brief Prepare to receive an image
+    /// @param filename Output filename for saving BMP
     /// @param info Image information pointer
-    /// @param fname Output filename for saving BMP
-    void recv_frame(ImageInfo* info, const std::string& fname) {
+    void recv_frame(const std::string& filename, ImageInfo* info) {
         image_info = info;
-        filename = fname;
+        output_file = filename;
         pixel_idx = 0;
         busy = true;
         bmp.create(info->width, info->height);
@@ -181,7 +181,7 @@ public:
 
         if (pixel_idx >= total_pixels) {
             busy = false;
-            bmp.write(filename);
+            bmp.write(output_file);
             log.info("[IMAGE-SLV] Image receive complete. Resolution=",
                      image_info->width, "x", image_info->height);
         }
@@ -190,7 +190,7 @@ public:
 private:
     Bitmap bmp;
     ImageInfo* image_info;
-    std::string filename;
+    std::string output_file;                 ///< Output filename, set by recv_frame()
     uint32_t pixel_idx = 0;
     bool busy = false;
 
